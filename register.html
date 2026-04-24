@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - CargoLink Uganda</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <div class="logo">🚛 CargoLink <span>Uganda</span></div>
+            <div class="nav">
+                <a href="index.html">Home</a>
+                <a href="login.html">Login</a>
+                <a href="register.html" class="active">Register</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-container">
+        <div class="grid-2" style="max-width: 800px; margin: 0 auto;">
+            <div class="card" style="grid-column: span 2;">
+                <h3>📝 Create Your Account</h3>
+                <form id="registerForm" onsubmit="register(event)">
+                    <div class="grid-2">
+                        <div class="form-group">
+                            <label>Full Name *</label>
+                            <input type="text" id="name" placeholder="John Mukasa" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Phone Number *</label>
+                            <input type="tel" id="phone" placeholder="0777123456" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Email Address *</label>
+                            <input type="email" id="email" placeholder="john@example.com" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Password *</label>
+                            <input type="password" id="password" placeholder="Min 6 characters" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Confirm Password *</label>
+                            <input type="password" id="confirm_password" placeholder="Confirm password" required>
+                        </div>
+                        <div class="form-group">
+                            <label>I am a *</label>
+                            <select id="user_type" required>
+                                <option value="customer">Customer (I need to move goods)</option>
+                                <option value="asset_owner">Asset Owner (I have a vehicle/container)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Company/Business Name (Optional)</label>
+                            <input type="text" id="company_name" placeholder="Your business name">
+                        </div>
+                        <div class="form-group">
+                            <label>Location (City)</label>
+                            <input type="text" id="location" placeholder="Kampala, Jinja, Gulu...">
+                        </div>
+                    </div>
+                    <div id="registerResult"></div>
+                    <button type="submit" class="btn btn-primary" style="width: 100%;">Register →</button>
+                </form>
+                <div style="margin-top: 20px; text-align: center;">
+                    <p>Already have an account? <a href="login.html">Login here</a></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- OTP Verification Modal -->
+        <div id="otpModal" class="modal" style="display: none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>🔐 Email Verification</h3>
+                    <span class="close-modal" onclick="closeOTPModal()">&times;</span>
+                </div>
+                <p>We've sent a 6-digit verification code to <strong id="otpEmail"></strong></p>
+                <p class="alert alert-info">Code expires in 10 minutes</p>
+                <div class="form-group">
+                    <label>Enter Verification Code</label>
+                    <input type="text" id="otpCode" placeholder="123456" maxlength="6" autocomplete="off">
+                </div>
+                <div id="otpResult"></div>
+                <button class="btn btn-primary" onclick="verifyEmailOTP()">Verify & Complete Registration</button>
+                <button class="btn btn-outline" onclick="resendOTP()">Resend Code</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>&copy; 2024 CargoLink Uganda. Move anything, anywhere, safely.</p>
+    </div>
+
+    <script src="assets/script.js"></script>
+    <script>
+        let pendingRegistrationData = null;
+        
+        async function register(event) {
+            event.preventDefault();
+            
+            const password = document.getElementById('password').value;
+            const confirmPassword = document.getElementById('confirm_password').value;
+            
+            if (password !== confirmPassword) {
+                showAlert('registerResult', 'Passwords do not match', 'error');
+                return;
+            }
+            
+            if (password.length < 6) {
+                showAlert('registerResult', 'Password must be at least 6 characters', 'error');
+                return;
+            }
+            
+            pendingRegistrationData = {
+                name: document.getElementById('name').value,
+                phone: document.getElementById('phone').value,
+                email: document.getElementById('email').value,
+                password: password,
+                user_type: document.getElementById('user_type').value,
+                company_name: document.getElementById('company_name').value,
+                location: document.getElementById('location').value
+            };
+            
+            showLoading('registerResult');
+            
+            // Send OTP to email
+            const otpResult = await apiCall('api/send_otp.php', {
+                email: pendingRegistrationData.email,
+                purpose: 'register'
+            });
+            
+            if (otpResult.success) {
+                document.getElementById('otpEmail').textContent = pendingRegistrationData.email;
+                document.getElementById('otpModal').style.display = 'flex';
+                document.getElementById('registerResult').innerHTML = '';
+                document.getElementById('otpCode').value = '';
+                document.getElementById('otpCode').focus();
+            } else {
+                showAlert('registerResult', otpResult.error, 'error');
+            }
+        }
+        
+        async function verifyEmailOTP() {
+            const otpCode = document.getElementById('otpCode').value;
+            
+            if (!otpCode || otpCode.length !== 6) {
+                showAlert('otpResult', 'Please enter a valid 6-digit code', 'error');
+                return;
+            }
+            
+            showLoading('otpResult');
+            
+            // Verify OTP
+            const verifyResult = await apiCall('api/verify_otp.php', {
+                email: pendingRegistrationData.email,
+                otp: otpCode,
+                purpose: 'register'
+            });
+            
+            if (verifyResult.success) {
+                // Complete registration
+                const registerResult = await apiCall('api/register.php', pendingRegistrationData);
+                
+                if (registerResult.success) {
+                    showAlert('otpResult', 'Registration successful! Redirecting to login...', 'success');
+                    setTimeout(() => {
+                        window.location.href = 'login.html';
+                    }, 2000);
+                } else {
+                    showAlert('otpResult', registerResult.error, 'error');
+                }
+            } else {
+                showAlert('otpResult', verifyResult.error, 'error');
+            }
+        }
+        
+        async function resendOTP() {
+            showAlert('otpResult', 'Sending new code...', 'info');
+            const result = await apiCall('api/send_otp.php', {
+                email: pendingRegistrationData.email,
+                purpose: 'register'
+            });
+            
+            if (result.success) {
+                showAlert('otpResult', 'New verification code sent!', 'success');
+            } else {
+                showAlert('otpResult', result.error, 'error');
+            }
+        }
+        
+        function closeOTPModal() {
+            document.getElementById('otpModal').style.display = 'none';
+            pendingRegistrationData = null;
+        }
+    </script>
+</body>
+</html>

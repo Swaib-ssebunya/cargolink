@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logging out - CargoLink Uganda</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <div class="dashboard-container" style="text-align: center; margin-top: 100px;">
+        <div class="card">
+            <h3>👋 Logging out...</h3>
+            <p>Please wait while we sign you out.</p>
+            <div class="spinner" style="margin: 20px auto;"></div>
+        </div>
+    </div>
+    <script>
+        // Clear all session data
+        localStorage.removeItem('user');
+        sessionStorage.clear();
+        
+        // Redirect after short delay
+        setTimeout(function() {
+            window.location.href = 'index.html';
+        }, 1500);
+    </script>
+</body>
+</html>

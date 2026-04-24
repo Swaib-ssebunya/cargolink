@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CargoLink Uganda - Uber for Cargo</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <div class="logo">🚛 CargoLink <span>Uganda</span></div>
+            <div class="nav">
+                <a href="index.html" class="active">Home</a>
+                <a href="browse_assets.html">Browse Vehicles</a>
+                <a href="login.html">Login</a>
+                <a href="register.html">Register</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-container">
+        <div class="hero">
+            <h1>🚛 Move Anything, Anywhere</h1>
+            <p>Uber for cargo - Connect with trucks, pickups, bodas, and containers instantly</p>
+            <div style="margin-top: 30px; display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;">
+                <a href="post_cargo.html" class="btn btn-primary">📦 I Need to Move Goods</a>
+                <a href="register_asset.html" class="btn btn-outline">🚚 I Have a Vehicle/Container</a>
+            </div>
+        </div>
+
+        <div class="grid-3" style="margin-bottom: 40px;">
+            <div class="card feature-card">
+                <div class="feature-icon">📦</div>
+                <h3>Post Your Cargo</h3>
+                <p>Tell us what you need to move - from household items to heavy machinery</p>
+            </div>
+            <div class="card feature-card">
+                <div class="feature-icon">🚛</div>
+                <h3>Get Bids from Owners</h3>
+                <p>Truck, pickup, boda, and container owners bid on your cargo</p>
+            </div>
+            <div class="card feature-card">
+                <div class="feature-icon">🔒</div>
+                <h3>Secure Escrow Payment</h3>
+                <p>Pay only when goods reach destination. Release code system protects both parties</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>🚚 Available Vehicles Near You</h3>
+            <div id="featuredAssets" class="grid-2">
+                <div class="spinner"></div> Loading...
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>📖 How It Works</h3>
+            <div class="grid-3">
+                <div>
+                    <div style="font-size: 2rem;">1️⃣</div>
+                    <h4>Post Your Cargo</h4>
+                    <p>Describe what you need to move, where from, and where to</p>
+                </div>
+                <div>
+                    <div style="font-size: 2rem;">2️⃣</div>
+                    <h4>Receive Bids</h4>
+                    <p>Asset owners bid on your cargo. Choose best price/rating</p>
+                </div>
+                <div>
+                    <div style="font-size: 2rem;">3️⃣</div>
+                    <h4>Pay & Track</h4>
+                    <p>Pay into escrow, get release code, pay transporter only after delivery</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>💰 For Asset Owners (Trucks, Pickups, Bodas, Containers)</h3>
+            <div class="grid-2">
+                <div>
+                    <p>✅ Register your vehicle or container for free</p>
+                    <p>✅ Get notified when cargo matches your route</p>
+                    <p>✅ Priority for return trips - earn on empty journeys</p>
+                </div>
+                <div>
+                    <p>✅ Set your own rates (daily or per KM)</p>
+                    <p>✅ Get paid instantly via release code</p>
+                    <p>✅ Build reputation and get better jobs</p>
+                </div>
+            </div>
+            <div style="margin-top: 20px; text-align: center;">
+                <a href="register.html" class="btn btn-primary">Register as Asset Owner →</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>&copy; 2024 CargoLink Uganda. Move anything, anywhere, safely.</p>
+        <p style="margin-top: 10px; font-size: 0.85rem;">Escrow protected. Release code system. 5% platform fee.</p>
+    </div>
+
+    <script src="assets/script.js"></script>
+    <script>
+        // Load featured assets on landing page
+        async function loadFeaturedAssets() {
+            const container = document.getElementById('featuredAssets');
+            const result = await apiCall('api/get_assets.php?status=available&limit=4', {}, 'GET');
+            if (result.success && result.assets.length > 0) {
+                let html = '';
+                result.assets.slice(0, 4).forEach(asset => {
+                    html += `
+                        <div class="card" style="margin:0;">
+                            <h4>${asset.asset_type.toUpperCase()} - ${asset.registration}</h4>
+                            <p><strong>📍</strong> ${asset.current_city}</p>
+                            <p><strong>⚖️</strong> ${asset.capacity_kg} kg capacity</p>
+                            <p><strong>💰</strong> UGX ${(asset.daily_rate || 0).toLocaleString()}/day</p>
+                            <a href="browse_assets.html?type=${asset.asset_type}" class="btn btn-primary btn-sm">View Similar</a>
+                        </div>
+                    `;
+                });
+                container.innerHTML = html;
+            } else {
+                container.innerHTML = '<div class="alert alert-info">No vehicles available at the moment. Check back soon!</div>';
+            }
+        }
+        
+        if (document.getElementById('featuredAssets')) {
+            loadFeaturedAssets();
+        }
+    </script>
+</body>
+</html>

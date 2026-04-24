@@ -1,0 +1,41 @@
+C:\xampp\htdocs\cargolink\
+│
+├── index.html                   (Landing page)
+├── login.html                   (Login page)
+├── register.html                (Registration page)
+├── dashboard.html               (User dashboard)
+├── admin.html                   (Admin dashboard)
+├── post_cargo.html              (Customer posts cargo)
+├── browse_assets.html           (Browse available vehicles)
+├── my_assets.html               (Asset owner manages vehicles)
+├── register_asset.html          (Register new truck/trailer/container)
+├── trip_details.html            (View trip, release code)
+├── update_location.html         (Update asset location)
+├── logout.html                  (Logout redirect)
+│
+├── api/                         (PHP backend - stays as .php)
+│   ├── login.php
+│   ├── register.php
+│   ├── post_cargo.php
+│   ├── get_assets.php
+│   ├── place_bid.php
+│   ├── accept_bid.php
+│   ├── escrow_payment.php
+│   ├── release_payment.php
+│   ├── register_asset.php
+│   ├── update_location.php
+│   ├── get_trips.php
+│   ├── flag_dispute.php
+│   ├── get_user.php
+│   └── get_stats.php
+│
+├── includes/
+│   ├── db_connect.php
+│   └── config.php
+│
+├── assets/
+│   ├── style.css
+│   └── script.js
+│
+└── sql/
+    └── database.sql

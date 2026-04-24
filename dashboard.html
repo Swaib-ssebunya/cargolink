@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Dashboard - CargoLink Uganda</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <div class="logo">🚛 CargoLink <span>Uganda</span></div>
+            <div class="nav">
+                <a href="dashboard.html" class="active">Dashboard</a>
+                <a href="post_cargo.html">📦 Post Cargo</a>
+                <a href="my_assets.html">🚚 My Assets</a>
+                <a href="browse_assets.html">🔍 Browse Vehicles</a>
+                <a href="update_location.html">📍 Update Location</a>
+                <a href="#" onclick="logout()">🚪 Logout</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-container">
+        <div class="welcome-banner">
+            <h2>Welcome, <span id="userName">User</span>! 👋</h2>
+            <p>You are logged in as <strong id="userTypeDisplay"></strong></p>
+            <p id="userEmailDisplay" style="font-size: 0.9rem; opacity: 0.9;"></p>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="grid-4" style="margin-bottom: 30px;">
+            <div class="stat-card">
+                <div class="stat-number" id="totalTrips">0</div>
+                <div class="stat-label">Total Trips</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="totalEarnings">UGX 0</div>
+                <div class="stat-label">Total Earnings</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="activeTrips">0</div>
+                <div class="stat-label">Active Trips</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="rating">⭐ 0.0</div>
+                <div class="stat-label">Rating</div>
+            </div>
+        </div>
+
+        <!-- Customer Section -->
+        <div id="customerSection" style="display: none;">
+            <div class="card">
+                <h3>📋 My Cargo Postings</h3>
+                <div id="myCargoList"></div>
+                <div style="margin-top: 16px;">
+                    <a href="post_cargo.html" class="btn btn-primary">+ Post New Cargo</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Asset Owner Section -->
+        <div id="assetOwnerSection" style="display: none;">
+            <div class="card">
+                <h3>🚚 My Assets (Vehicles/Containers)</h3>
+                <div id="myAssetsList"></div>
+                <div style="margin-top: 16px;">
+                    <a href="register_asset.html" class="btn btn-primary">+ Register New Asset</a>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>📊 Available Cargo (Bid Now)</h3>
+                <div id="availableCargoList"></div>
+            </div>
+
+            <div class="card">
+                <h3>📝 My Bids</h3>
+                <div id="myBidsList"></div>
+            </div>
+        </div>
+
+        <!-- Common: Active Trips -->
+        <div class="card">
+            <h3>🚛 Active & Past Trips</h3>
+            <div id="myTripsList"></div>
+        </div>
+
+        <!-- Quick Tips -->
+        <div class="card">
+            <h3>💡 Quick Tips</h3>
+            <div class="grid-2">
+                <div>
+                    <p><strong>📦 For Customers:</strong></p>
+                    <ul style="margin-left: 20px;">
+                        <li>Post your cargo, get bids from nearby transporters</li>
+                        <li>Pay via escrow - money held until delivery</li>
+                        <li>Use release code to pay only when satisfied</li>
+                    </ul>
+                </div>
+                <div>
+                    <p><strong>🚚 For Asset Owners:</strong></p>
+                    <ul style="margin-left: 20px;">
+                        <li>Update your location to get return trip priority</li>
+                        <li>Bid on cargo that matches your route</li>
+                        <li>Get paid instantly when customer releases payment</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>&copy; 2024 CargoLink Uganda - Secure Logistics Platform</p>
+        <p style="font-size: 0.75rem; margin-top: 8px;">Escrow protected | OTP verified | 5% platform fee</p>
+    </div>
+
+    <script src="assets/script.js"></script>
+    <script>
+        // Check authentication
+        const user = getUserSession();
+        if (!user) {
+            window.location.href = 'login.html';
+        }
+
+        // Display user info
+        document.getElementById('userName').textContent = user.name;
+        document.getElementById('userTypeDisplay').textContent = user.user_type === 'customer' ? 'Customer' : (user.user_type === 'asset_owner' ? 'Asset Owner' : 'Administrator');
+        document.getElementById('userEmailDisplay').textContent = user.email;
+
+        // Show/hide sections
+        if (user.user_type === 'customer') {
+            document.getElementById('customerSection').style.display = 'block';
+            document.getElementById('assetOwnerSection').style.display = 'none';
+        } else if (user.user_type === 'asset_owner') {
+            document.getElementById('customerSection').style.display = 'none';
+            document.getElementById('assetOwnerSection').style.display = 'block';
+        } else if (user.user_type === 'admin') {
+            window.location.href = 'admin.html';
+        }
+
+        // Load dashboard data
+        async function loadDashboardData() {
+            // Load stats
+            const statsResult = await apiCall('api/get_stats.php', { user_id: user.id });
+            if (statsResult.success) {
+                const stats = statsResult.stats;
+                document.getElementById('totalTrips').textContent = stats.totalTrips || 0;
+                document.getElementById('totalEarnings').innerHTML = 'UGX ' + (stats.totalEarnings || 0).toLocaleString();
+                document.getElementById('activeTrips').textContent = stats.activeTrips || 0;
+                document.getElementById('rating').innerHTML = '⭐ ' + (stats.rating || '0.0');
+            }
+
+            // Load customer data
+            if (user.user_type === 'customer') {
+                const cargoResult = await apiCall('api/get_cargo.php', { user_id: user.id });
+                if (cargoResult.success && cargoResult.cargo.length > 0) {
+                    let html = '<div class="table-container"><table><thead><tr><th>ID</th><th>From → To</th><th>Weight</th><th>Budget</th><th>Status</th><th>Action</th></tr></thead><tbody>';
+                    cargoResult.cargo.forEach(cargo => {
+                        html += `<tr>
+                            <td>${cargo.id.substring(0, 8)}...</td>
+                            <td>${cargo.pickup_city} → ${cargo.dropoff_city}</td>
+                            <td>${cargo.weight_kg} kg</td>
+                            <td>UGX ${(cargo.budget || 0).toLocaleString()}</td>
+                            <td><span class="badge badge-${cargo.status}">${cargo.status}</span></td>
+                            <td><button class="btn btn-primary btn-sm" onclick="viewBids('${cargo.id}')">View Bids</button></td>
+                        </tr>`;
+                    });
+                    html += '</tbody></table></div>';
+                    document.getElementById('myCargoList').innerHTML = html;
+                } else {
+                    document.getElementById('myCargoList').innerHTML = '<div class="alert alert-info">No cargo postings yet. <a href="post_cargo.html">Post your first cargo</a></div>';
+                }
+            }
+
+            // Load asset owner data
+            if (user.user_type === 'asset_owner') {
+                // Load assets
+                const assetsResult = await apiCall('api/get_assets.php', { owner_id: user.id });
+                if (assetsResult.success && assetsResult.assets.length > 0) {
+                    let html = '<div class="table-container"><table><thead><tr><th>Type</th><th>Registration</th><th>Capacity</th><th>Location</th><th>Status</th><th>Action</th></tr></thead><tbody>';
+                    assetsResult.assets.forEach(asset => {
+                        html += `<tr>
+                            <td>${asset.asset_type}</td>
+                            <td>${asset.registration}</td>
+                            <td>${asset.capacity_kg} kg</td>
+                            <td>${asset.current_city}</td>
+                            <td><span class="badge badge-${asset.status}">${asset.status}</span></td>
+                            <td><a href="update_location.html?asset_id=${asset.id}" class="btn btn-sm btn-outline">Update Location</a></td>
+                        </tr>`;
+                    });
+                    html += '</tbody></table></div>';
+                    document.getElementById('myAssetsList').innerHTML = html;
+                } else {
+                    document.getElementById('myAssetsList').innerHTML = '<div class="alert alert-info">No assets registered. <a href="register_asset.html">Register your first asset</a></div>';
+                }
+
+                // Load available cargo
+                const cargoResult = await apiCall('api/get_cargo.php', { status: 'open' });
+                if (cargoResult.success && cargoResult.cargo.length > 0) {
+                    let html = '<div class="grid-2">';
+                    cargoResult.cargo.forEach(cargo => {
+                        html += `
+                            <div class="card" style="margin:0; padding:16px;">
+                                <h4>📦 ${cargo.cargo_type || 'Cargo'}</h4>
+                                <p><strong>📍 From:</strong> ${cargo.pickup_location}</p>
+                                <p><strong>🎯 To:</strong> ${cargo.dropoff_location}</p>
+                                <p><strong>⚖️ Weight:</strong> ${cargo.weight_kg} kg</p>
+                                <p><strong>💰 Budget:</strong> UGX ${(cargo.budget || 0).toLocaleString()}</p>
+                                <p><strong>📅 Deadline:</strong> ${cargo.pickup_deadline}</p>
+                                <button class="btn btn-primary" onclick="placeBid('${cargo.id}')">Place Bid</button>
+                            </div>
+                        `;
+                    });
+                    html += '</div>';
+                    document.getElementById('availableCargoList').innerHTML = html;
+                } else {
+                    document.getElementById('availableCargoList').innerHTML = '<div class="alert alert-info">No available cargo at the moment.</div>';
+                }
+
+                // Load bids
+                const bidsResult = await apiCall('api/get_bids.php', { owner_id: user.id });
+                if (bidsResult.success && bidsResult.bids.length > 0) {
+                    let html = '<div class="table-container"><table><thead><tr><th>Cargo</th><th>From → To</th><th>Bid Amount</th><th>Status</th></tr></thead><tbody>';
+                    bidsResult.bids.forEach(bid => {
+                        html += `<tr>
+                            <td>${bid.cargo_description?.substring(0, 30) || 'N/A'}...</td>
+                            <td>${bid.pickup_city} → ${bid.dropoff_city}</td>
+                            <td>UGX ${(bid.amount || 0).toLocaleString()}</td>
+                            <td><span class="badge badge-${bid.status}">${bid.status}</span></td>
+                        </tr>`;
+                    });
+                    html += '</tbody></table></div>';
+                    document.getElementById('myBidsList').innerHTML = html;
+                } else {
+                    document.getElementById('myBidsList').innerHTML = '<div class="alert alert-info">No bids placed yet.</div>';
+                }
+            }
+
+            // Load trips for all users
+            const tripsResult = await apiCall('api/get_trips.php', { user_id: user.id });
+            if (tripsResult.success && tripsResult.trips.length > 0) {
+                let html = '<div class="table-container"><table><thead><tr><th>Cargo</th><th>Amount</th><th>Status</th><th>Release Code</th><th>Action</th></tr></thead><tbody>';
+                tripsResult.trips.forEach(trip => {
+                    html += `<tr>
+                        <td>${trip.cargo_description?.substring(0, 30) || 'N/A'}...</td>
+                        <td>UGX ${(trip.agreed_amount || 0).toLocaleString()}</td>
+                        <td><span class="badge badge-${trip.status}">${trip.status}</span></td>
+                        <td>${trip.release_code ? `<code>${trip.release_code}</code>` : '—'}</td>
+                        <td><a href="trip_details.html?trip_id=${trip.id}" class="btn btn-sm btn-primary">View Details</a></td>
+                    </tr>`;
+                });
+                html += '</tbody></table></div>';
+                document.getElementById('myTripsList').innerHTML = html;
+            } else {
+                document.getElementById('myTripsList').innerHTML = '<div class="alert alert-info">No active or past trips.</div>';
+            }
+        }
+
+        // Place bid function
+        async function placeBid(cargoId) {
+            const amount = prompt('Enter your bid amount (UGX):');
+            if (!amount || isNaN(amount) || parseInt(amount) <= 0) return;
+            
+            const result = await apiCall('api/place_bid.php', {
+                cargo_id: cargoId,
+                asset_owner_id: user.id,
+                amount: parseInt(amount)
+            });
+            
+            if (result.success) {
+                alert('Bid placed successfully!');
+                location.reload();
+            } else {
+                alert('Error: ' + result.error);
+            }
+        }
+
+        // View bids function
+        window.viewBids = async function(cargoId) {
+            const result = await apiCall('api/get_bids.php', { cargo_id: cargoId });
+            
+            if (result.success && result.bids.length > 0) {
+                let message = '📋 Bids for this cargo:\n\n';
+                result.bids.forEach((bid, idx) => {
+                    message += `${idx + 1}. ${bid.owner_name} - UGX ${bid.amount.toLocaleString()}\n   ${bid.message || 'No message'}\n\n`;
+                });
+                const selected = prompt(message + 'Enter bid number to accept (or cancel):');
+                if (selected && !isNaN(selected) && selected > 0 && selected <= result.bids.length) {
+                    const acceptResult = await apiCall('api/accept_bid.php', { bid_id: result.bids[selected - 1].id });
+                    if (acceptResult.success) {
+                        alert('Bid accepted! Please complete payment.');
+                        window.location.href = `trip_details.html?trip_id=${acceptResult.trip_id}`;
+                    } else {
+                        alert('Error: ' + acceptResult.error);
+                    }
+                }
+            } else {
+                alert('No bids yet for this cargo.');
+            }
+        };
+
+        // Logout function
+        window.logout = function() {
+            clearUserSession();
+            window.location.href = 'index.html';
+        };
+
+        // Load everything
+        loadDashboardData();
+    </script>
+</body>
+</html>

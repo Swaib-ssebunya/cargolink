@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trip Details - CargoLink Uganda</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <div class="logo">🚛 CargoLink <span>Uganda</span></div>
+            <div class="nav">
+                <a href="dashboard.html">Dashboard</a>
+                <a href="#" onclick="logout()">Logout</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-container">
+        <div id="tripDetails" class="card">
+            <div class="spinner"></div> Loading trip details...
+        </div>
+        
+        <div id="paymentSection" class="card" style="display: none;">
+            <h3>💰 Complete Payment</h3>
+            <div class="alert alert-info">
+                <strong>How escrow works:</strong><br>
+                1. You pay the full amount into CargoLink escrow<br>
+                2. 5% platform fee is automatically deducted<br>
+                3. Remaining 95% is held securely<br>
+                4. Transporter gets paid ONLY when you provide the release code<br>
+                5. You only provide the code after goods are delivered safely
+            </div>
+            <div id="paymentResult"></div>
+            <button class="btn btn-primary" onclick="processPaymentFromPage()">Pay Now via Mobile Money</button>
+        </div>
+        
+        <div id="releaseSection" class="card" style="display: none;">
+            <h3>🔓 Release Payment to Transporter</h3>
+            <div class="alert alert-success">
+                <strong>Goods delivered?</strong><br>
+                Enter the 6-character release code provided by the transporter to release payment.<br>
+                ⚠️ Only do this AFTER you have received and verified your goods!
+            </div>
+            <div class="form-group">
+                <label>Release Code (from transporter)</label>
+                <input type="text" id="release_code" placeholder="e.g., A7B3K9" maxlength="6" style="text-transform: uppercase; font-size: 1.2rem; letter-spacing: 2px;">
+            </div>
+            <div id="releaseResult"></div>
+            <button class="btn btn-success" onclick="releasePayment()">✅ Confirm Delivery & Release Payment</button>
+        </div>
+        
+        <div id="transporterSection" class="card" style="display: none;">
+            <h3>📦 Your Release Code</h3>
+            <div class="alert alert-warning">
+                <strong>Important:</strong><br>
+                Give this code to the customer ONLY AFTER you have delivered the goods and they have confirmed receipt.<br>
+                Once they enter this code, the payment will be released to your mobile money account instantly.
+            </div>
+            <div id="releaseCodeDisplay" class="release-code" style="font-size: 2rem; text-align: center; margin: 20px 0;"></div>
+            <button class="btn btn-outline" onclick="copyReleaseCodeFromPage()">📋 Copy Code</button>
+            <button class="btn btn-primary" onclick="shareReleaseCode()">📱 Share via WhatsApp</button>
+        </div>
+
+        <div id="disputeSection" class="card" style="display: none;">
+            <h3>⚠️ Having an Issue?</h3>
+            <div class="alert alert-error">
+                If there's a dispute between you and the transporter, click below to flag this trip.<br>
+                Admin will review and hold funds until resolved.
+            </div>
+            <button class="btn btn-danger" onclick="flagDispute()">🚩 Flag Dispute</button>
+            <div id="disputeResult"></div>
+        </div>
+    </div>
+
+    <script src="assets/script.js"></script>
+    <script>
+        let currentTrip = null;
+        const user = getUserSession();
+        
+        if (!user) {
+            window.location.href = 'login.html';
+        }
+
+        async function loadTripDetails() {
+            const tripId = getUrlParam('trip_id');
+            
+            if (!tripId) {
+                document.getElementById('tripDetails').innerHTML = '<div class="alert alert-error">No trip selected</div>';
+                return;
+            }
+            
+            const result = await apiCall('api/get_trips.php', { trip_id: tripId });
+            
+            if (result.success && result.trips && result.trips.length > 0) {
+                currentTrip = result.trips[0];
+                const trip = currentTrip;
+                const isCustomer = user.user_type === 'customer';
+                const isTransporter = user.user_type === 'asset_owner' && trip.asset_owner_id == user.id;
+                
+                let html = `
+                    <h3>🚛 Trip Details #${trip.id}</h3>
+                    <div class="grid-2">
+                        <div>
+                            <p><strong>📦 Cargo:</strong> ${trip.cargo_description || 'N/A'}</p>
+                            <p><strong>📍 From:</strong> ${trip.pickup_location || 'N/A'}</p>
+                            <p><strong>🎯 To:</strong> ${trip.dropoff_location || 'N/A'}</p>
+                            <p><strong>⚖️ Weight:</strong> ${trip.weight_kg || 'N/A'} kg</p>
+                        </div>
+                        <div>
+                            <p><strong>💰 Amount:</strong> UGX ${(trip.agreed_amount || 0).toLocaleString()}</p>
+                            <p><strong>📅 Created:</strong> ${trip.created_at || 'N/A'}</p>
+                            <p><strong>📌 Status:</strong> <span class="badge badge-${trip.status}">${trip.status}</span></p>
+                            ${trip.release_code ? `<p><strong>🔑 Release Code:</strong> <code style="font-size: 1.2rem;">${trip.release_code}</code></p>` : ''}
+                        </div>
+                    </div>
+                `;
+                document.getElementById('tripDetails').innerHTML = html;
+                
+                // Show appropriate section based on status and user role
+                if (trip.status === 'escrow_pending' && isCustomer) {
+                    document.getElementById('paymentSection').style.display = 'block';
+                } else if (trip.status === 'delivered' && isCustomer) {
+                    document.getElementById('releaseSection').style.display = 'block';
+                } else if (trip.status === 'escrow_paid' && trip.release_code && isTransporter) {
+                    document.getElementById('transporterSection').style.display = 'block';
+                    document.getElementById('releaseCodeDisplay').innerHTML = trip.release_code;
+                }
+                
+                // Show dispute button for both parties if not completed
+                if (trip.status !== 'completed' && trip.status !== 'delivered') {
+                    document.getElementById('disputeSection').style.display = 'block';
+                }
+            } else {
+                document.getElementById('tripDetails').innerHTML = '<div class="alert alert-error">Trip not found</div>';
+            }
+        }
+        
+        async function processPaymentFromPage() {
+            if (!currentTrip) return;
+            
+            if (!confirm(`Pay UGX ${currentTrip.agreed_amount.toLocaleString()} to secure this trip? Payment will be held in escrow until delivery.`)) {
+                return;
+            }
+            
+            showLoading('paymentResult');
+            
+            const result = await apiCall('api/escrow_payment.php', {
+                trip_id: currentTrip.id,
+                amount: currentTrip.agreed_amount,
+                customer_phone: user.phone
+            });
+            
+            if (result.success) {
+                showAlert('paymentResult', 'Payment successful! Trip confirmed. Transporter will be notified.', 'success');
+                setTimeout(() => location.reload(), 2000);
+            } else {
+                showAlert('paymentResult', result.error, 'error');
+            }
+        }
+        
+        async function releasePayment() {
+            const releaseCode = document.getElementById('release_code').value.toUpperCase().trim();
+            
+            if (!releaseCode || releaseCode.length !== 6) {
+                showAlert('releaseResult', 'Please enter a valid 6-character release code', 'error');
+                return;
+            }
+            
+            if (!confirm('⚠️ WARNING: Confirming delivery will release payment to the transporter. Only do this if you have received your goods in good condition!')) {
+                return;
+            }
+            
+            showLoading('releaseResult');
+            
+            const result = await apiCall('api/release_payment.php', {
+                trip_id: currentTrip.id,
+                release_code: releaseCode
+            });
+            
+            if (result.success) {
+                showAlert('releaseResult', 'Payment released successfully! Thank you for using CargoLink.', 'success');
+                setTimeout(() => location.reload(), 2000);
+            } else {
+                showAlert('releaseResult', result.error, 'error');
+            }
+        }
+        
+        async function flagDispute() {
+            const reason = prompt('Please explain the issue you are experiencing:');
+            if (!reason) return;
+            
+            if (!confirm('Flagging this dispute will hold all funds. Admin will review and contact both parties.')) {
+                return;
+            }
+            
+            showLoading('disputeResult');
+            
+            const result = await apiCall('api/flag_dispute.php', {
+                trip_id: currentTrip.id,
+                action: 'hold',
+                reason: reason,
+                admin_id: null
+            });
+            
+            if (result.success) {
+                showAlert('disputeResult', 'Dispute flagged. Admin will review within 24 hours.', 'success');
+                setTimeout(() => location.reload(), 2000);
+            } else {
+                showAlert('disputeResult', result.error, 'error');
+            }
+        }
+        
+        function copyReleaseCodeFromPage() {
+            if (currentTrip && currentTrip.release_code) {
+                navigator.clipboard.writeText(currentTrip.release_code);
+                alert('Release code copied: ' + currentTrip.release_code);
+            }
+        }
+        
+        function shareReleaseCode() {
+            if (currentTrip && currentTrip.release_code) {
+                const message = `CargoLink Delivery Code: ${currentTrip.release_code}\n\nGive this code to the customer after delivery to receive payment.`;
+                window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank');
+            }
+        }
+        
+        window.logout = function() {
+            clearUserSession();
+            window.location.href = 'index.html';
+        };
+        
+        loadTripDetails();
+    </script>
+</body>
+</html>

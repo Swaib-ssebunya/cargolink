@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register Asset - CargoLink Uganda</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <div class="logo">🚛 CargoLink <span>Uganda</span></div>
+            <div class="nav">
+                <a href="dashboard.html">Dashboard</a>
+                <a href="register_asset.html" class="active">Register Asset</a>
+                <a href="#" onclick="logout()">Logout</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-container">
+        <div class="card">
+            <h3>🚚 Register Your Vehicle or Container</h3>
+            <p>List your asset to start earning from cargo deliveries</p>
+            <form id="registerAssetForm" onsubmit="registerAsset(event)">
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Asset Type *</label>
+                        <select id="asset_type" required>
+                            <option value="truck">🚛 Truck / Lorry</option>
+                            <option value="pickup">🚗 Pickup / Canopy</option>
+                            <option value="boda">🛵 Boda Boda / Motorcycle</option>
+                            <option value="container">📦 Shipping Container</option>
+                            <option value="trailer">🚛 Trailer</option>
+                            <option value="trailer_head">🚛 Trailer Head / Tractor</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Registration Number *</label>
+                        <input type="text" id="registration" placeholder="UBA 123C" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Capacity (kg) *</label>
+                        <input type="number" id="capacity_kg" placeholder="Maximum weight in kg" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Capacity (cubic meters)</label>
+                        <input type="number" id="capacity_cubic_m" placeholder="Volume in m³" step="0.1">
+                    </div>
+                    <div class="form-group">
+                        <label>Current Location *</label>
+                        <input type="text" id="current_location" placeholder="Kampala Warehouse, Jinja Port..." required>
+                    </div>
+                    <div class="form-group">
+                        <label>Current City *</label>
+                        <input type="text" id="current_city" placeholder="Kampala, Jinja, Gulu..." required>
+                    </div>
+                    <div class="form-group">
+                        <label>Daily Rate (UGX) *</label>
+                        <input type="number" id="daily_rate" placeholder="e.g., 150000" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Price per KM (UGX)</label>
+                        <input type="number" id="price_per_km" placeholder="e.g., 2500">
+                    </div>
+                </div>
+                <div id="registerAssetResult"></div>
+                <button type="submit" class="btn btn-primary">Register Asset →</button>
+                <a href="dashboard.html" class="btn btn-outline">Cancel</a>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3>💰 How to Earn More</h3>
+            <div class="grid-2">
+                <div>
+                    <p><strong>🔄 Return Trip Priority</strong></p>
+                    <p>Update your location and mark "returning" to get priority for cargo heading back to your origin. This means no empty trips!</p>
+                </div>
+                <div>
+                    <p><strong>⭐ Build Reputation</strong></p>
+                    <p>Complete trips on time, communicate well, get 5-star ratings → more jobs at higher rates</p>
+                </div>
+                <div>
+                    <p><strong>📍 Keep Location Updated</strong></p>
+                    <p>Always update your current location - the system matches you with cargo near you and on your route</p>
+                </div>
+                <div>
+                    <p><strong>💰 Competitive Pricing</strong></p>
+                    <p>Offer better rates for return trips - customers love discounts and you'd be earning on what would be an empty trip anyway</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="assets/script.js"></script>
+    <script>
+        const user = getUserSession();
+        if (!user || (user.user_type !== 'asset_owner' && user.user_type !== 'admin')) {
+            window.location.href = 'dashboard.html';
+        }
+
+        async function registerAsset(event) {
+            event.preventDefault();
+            
+            const formData = {
+                owner_id: user.id,
+                asset_type: document.getElementById('asset_type').value,
+                registration: document.getElementById('registration').value,
+                capacity_kg: document.getElementById('capacity_kg').value,
+                capacity_cubic_m: document.getElementById('capacity_cubic_m').value || null,
+                current_location: document.getElementById('current_location').value,
+                current_city: document.getElementById('current_city').value,
+                daily_rate: document.getElementById('daily_rate').value,
+                price_per_km: document.getElementById('price_per_km').value || 0
+            };
+            
+            showLoading('registerAssetResult');
+            
+            const result = await apiCall('api/register_asset.php', formData);
+            
+            if (result.success) {
+                showAlert('registerAssetResult', 'Asset registered successfully!', 'success');
+                setTimeout(() => {
+                    window.location.href = 'dashboard.html';
+                }, 2000);
+            } else {
+                showAlert('registerAssetResult', result.error, 'error');
+            }
+        }
+
+        window.logout = function() {
+            clearUserSession();
+            window.location.href = 'index.html';
+        };
+    </script>
+</body>
+</html>

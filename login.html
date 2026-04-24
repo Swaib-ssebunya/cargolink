@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - CargoLink Uganda</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <div class="logo">🚛 CargoLink <span>Uganda</span></div>
+            <div class="nav">
+                <a href="index.html">Home</a>
+                <a href="login.html" class="active">Login</a>
+                <a href="register.html">Register</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-container">
+        <div class="grid-2" style="max-width: 600px; margin: 0 auto;">
+            <div class="card" style="grid-column: span 2;">
+                <h3>🔐 Login to Your Account</h3>
+                <form id="loginForm" onsubmit="login(event)">
+                    <div class="form-group">
+                        <label>📱 Phone Number or Email</label>
+                        <input type="text" id="identifier" placeholder="0777123456 or email@example.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label>🔒 Password</label>
+                        <input type="password" id="password" placeholder="Your password" required>
+                    </div>
+                    <div class="form-group">
+                        <label>👤 I am a</label>
+                        <select id="user_type" required>
+                            <option value="customer">Customer (Moving goods)</option>
+                            <option value="asset_owner">Asset Owner (Have truck/boda/container)</option>
+                            <option value="admin">Administrator</option>
+                        </select>
+                    </div>
+                    <div id="loginResult"></div>
+                    <button type="submit" class="btn btn-primary" style="width: 100%;">Send Verification Code →</button>
+                </form>
+                <div style="margin-top: 20px; text-align: center;">
+                    <p>Don't have an account? <a href="register.html">Register here</a></p>
+                    <p><a href="forgot_password.html">Forgot Password?</a></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- OTP Verification Modal -->
+        <div id="otpModal" class="modal" style="display: none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>🔐 Email Verification</h3>
+                    <span class="close-modal" onclick="closeOTPModal()">&times;</span>
+                </div>
+                <p>We've sent a 6-digit verification code to <strong id="otpEmail"></strong></p>
+                <p class="alert alert-info">Code expires in 10 minutes</p>
+                <div class="form-group">
+                    <label>Enter Verification Code</label>
+                    <input type="text" id="otpCode" placeholder="123456" maxlength="6" autocomplete="off">
+                </div>
+                <div id="otpResult"></div>
+                <button class="btn btn-primary" onclick="verifyLoginOTP()">Verify & Login</button>
+                <button class="btn btn-outline" onclick="resendLoginOTP()">Resend Code</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>&copy; 2024 CargoLink Uganda. Move anything, anywhere, safely.</p>
+    </div>
+
+    <script src="assets/script.js"></script>
+    <script>
+        let pendingLoginData = null;
+        
+        async function login(event) {
+            event.preventDefault();
+            
+            const identifier = document.getElementById('identifier').value;
+            const password = document.getElementById('password').value;
+            const userType = document.getElementById('user_type').value;
+            
+            if (!identifier || !password) {
+                showAlert('loginResult', 'Please enter email/phone and password', 'error');
+                return;
+            }
+            
+            pendingLoginData = { identifier, password, user_type: userType };
+            
+            showLoading('loginResult');
+            
+            // Validate credentials and send OTP
+            const result = await apiCall('api/validate_credentials.php', pendingLoginData);
+            
+            if (result.success) {
+                document.getElementById('otpEmail').textContent = result.email;
+                document.getElementById('otpModal').style.display = 'flex';
+                document.getElementById('loginResult').innerHTML = '';
+                document.getElementById('otpCode').value = '';
+                document.getElementById('otpCode').focus();
+            } else {
+                showAlert('loginResult', result.error, 'error');
+            }
+        }
+        
+        async function verifyLoginOTP() {
+            const otpCode = document.getElementById('otpCode').value;
+            
+            if (!otpCode || otpCode.length !== 6) {
+                showAlert('otpResult', 'Please enter a valid 6-digit code', 'error');
+                return;
+            }
+            
+            showLoading('otpResult');
+            
+            // Verify OTP and complete login
+            const result = await apiCall('api/verify_login_otp.php', {
+                identifier: pendingLoginData.identifier,
+                otp: otpCode,
+                user_type: pendingLoginData.user_type
+            });
+            
+            if (result.success) {
+                setUserSession(result.user);
+                showAlert('otpResult', 'Login successful! Redirecting...', 'success');
+                setTimeout(() => {
+                    window.location.href = result.user.user_type === 'admin' ? 'admin.html' : 'dashboard.html';
+                }, 1500);
+            } else {
+                showAlert('otpResult', result.error, 'error');
+            }
+        }
+        
+        async function resendLoginOTP() {
+            showAlert('otpResult', 'Sending new code...', 'info');
+            const result = await apiCall('api/send_otp.php', {
+                email: pendingLoginData.email || (await apiCall('api/get_user_email.php', { identifier: pendingLoginData.identifier })).email,
+                purpose: 'login'
+            });
+            
+            if (result.success) {
+                showAlert('otpResult', 'New verification code sent!', 'success');
+            } else {
+                showAlert('otpResult', result.error, 'error');
+            }
+        }
+        
+        function closeOTPModal() {
+            document.getElementById('otpModal').style.display = 'none';
+            pendingLoginData = null;
+        }
+    </script>
+</body>
+</html>

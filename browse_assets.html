@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Browse Vehicles - CargoLink Uganda</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <div class="logo">🚛 CargoLink <span>Uganda</span></div>
+            <div class="nav">
+                <a href="index.html">Home</a>
+                <a href="browse_assets.html" class="active">Browse Vehicles</a>
+                <a href="login.html">Login</a>
+                <a href="register.html">Register</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-container">
+        <div class="hero" style="padding: 40px;">
+            <h1>🔍 Find the Right Vehicle for Your Cargo</h1>
+            <p>Browse available trucks, pickups, bodas, and containers near you</p>
+        </div>
+
+        <!-- Filters -->
+        <div class="card">
+            <h3>🔎 Filter by Type & Location</h3>
+            <div class="grid-2">
+                <div class="form-group">
+                    <label>Vehicle Type</label>
+                    <select id="filterType" onchange="applyFilters()">
+                        <option value="all">All Types</option>
+                        <option value="boda">🛵 Boda Boda</option>
+                        <option value="pickup">🚗 Pickup</option>
+                        <option value="truck">🚛 Truck/Lorry</option>
+                        <option value="container">📦 Container</option>
+                        <option value="trailer">🚛 Trailer</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Location (City)</label>
+                    <input type="text" id="filterCity" placeholder="Kampala, Jinja, Gulu..." onchange="applyFilters()">
+                </div>
+            </div>
+        </div>
+
+        <!-- Results -->
+        <div id="assetsList" class="grid-2">
+            <div class="spinner"></div> Loading...
+        </div>
+
+        <div class="card" style="text-align: center;">
+            <p>Don't see what you're looking for? <a href="post_cargo.html">Post your cargo</a> and let owners bid on it!</p>
+            <p style="margin-top: 10px;">💡 <strong>Tip:</strong> Vehicles marked with ⭐ are returning to their origin city and may offer better rates!</p>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>&copy; 2024 CargoLink Uganda - Secure Logistics Platform</p>
+    </div>
+
+    <script src="assets/script.js"></script>
+    <script>
+        async function loadBrowseAssets() {
+            const urlParams = new URLSearchParams(window.location.search);
+            let assetType = urlParams.get('type') || 'all';
+            const city = urlParams.get('city') || '';
+            
+            // Update filter inputs to match URL
+            if (document.getElementById('filterType')) {
+                document.getElementById('filterType').value = assetType;
+            }
+            if (document.getElementById('filterCity') && city) {
+                document.getElementById('filterCity').value = city;
+            }
+            
+            let apiUrl = 'api/get_assets.php?status=available';
+            if (assetType !== 'all') apiUrl += `&asset_type=${assetType}`;
+            if (city) apiUrl += `&city=${encodeURIComponent(city)}`;
+            
+            const result = await apiCall(apiUrl, {}, 'GET');
+            
+            const container = document.getElementById('assetsList');
+            if (result.success && result.assets.length > 0) {
+                let html = '';
+                result.assets.forEach(asset => {
+                    html += `
+                        <div class="card">
+                            <div style="display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 16px;">
+                                <div style="flex: 1;">
+                                    <h4>${asset.asset_type.toUpperCase()} - ${asset.registration}</h4>
+                                    <p><strong>📍 Location:</strong> ${asset.current_city}</p>
+                                    <p><strong>⚖️ Capacity:</strong> ${asset.capacity_kg.toLocaleString()} kg</p>
+                                    <p><strong>💰 Daily Rate:</strong> UGX ${(asset.daily_rate || 0).toLocaleString()}</p>
+                                    <p><strong>📏 Per KM:</strong> UGX ${(asset.price_per_km || 0).toLocaleString()}</p>
+                                    ${asset.is_returning ? '<p><span class="badge badge-success">⭐ Returning to ' + asset.intended_return_city + '</span> - Better rates available!</p>' : ''}
+                                </div>
+                                <div>
+                                    <a href="login.html" class="btn btn-primary">Login to Hire</a>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                container.innerHTML = html;
+            } else {
+                container.innerHTML = '<div class="alert alert-info">No vehicles found matching your criteria. Try a different location or vehicle type.</div>';
+            }
+        }
+
+        function applyFilters() {
+            const type = document.getElementById('filterType').value;
+            const city = document.getElementById('filterCity').value;
+            let url = 'browse_assets.html';
+            const params = [];
+            if (type !== 'all') params.push(`type=${type}`);
+            if (city) params.push(`city=${encodeURIComponent(city)}`);
+            if (params.length > 0) url += '?' + params.join('&');
+            window.location.href = url;
+        }
+        
+        loadBrowseAssets();
+    </script>
+</body>
+</html>

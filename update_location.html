@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Update Location - CargoLink Uganda</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <div class="logo">🚛 CargoLink <span>Uganda</span></div>
+            <div class="nav">
+                <a href="dashboard.html">Dashboard</a>
+                <a href="update_location.html" class="active">Update Location</a>
+                <a href="#" onclick="logout()">Logout</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-container">
+        <div class="card">
+            <h3>📍 Update Your Asset Location</h3>
+            <div class="alert alert-info">
+                💡 <strong>Why update location?</strong> If you're returning from a delivery, mark it! You'll get priority for cargo heading back to your origin city - meaning no empty trips and double earnings!
+            </div>
+            <form id="locationForm" onsubmit="updateAssetLocation(event)">
+                <div class="form-group">
+                    <label>Select Asset</label>
+                    <select id="asset_id" required>
+                        <option value="">Loading assets...</option>
+                    </select>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Current Location</label>
+                        <input type="text" id="current_location" placeholder="Kampala Warehouse, Jinja Port..." required>
+                    </div>
+                    <div class="form-group">
+                        <label>Current City</label>
+                        <input type="text" id="current_city" placeholder="Kampala, Jinja, Gulu..." required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="is_returning" onchange="toggleReturnCity()"> 
+                        🔄 I am returning from a delivery (heading back to origin)
+                    </label>
+                </div>
+                <div class="form-group" id="returnCityGroup" style="display: none;">
+                    <label>Intended Return City (where are you heading?)</label>
+                    <input type="text" id="intended_return_city" placeholder="e.g., Kampala">
+                    <p class="alert alert-info" style="margin-top: 8px; font-size: 0.8rem;">✅ Marking return trip = Priority matching + Better rates for customers</p>
+                </div>
+                <div id="locationResult"></div>
+                <button type="submit" class="btn btn-primary">Update Location →</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3>🚛 How Return Trips Work</h3>
+            <div class="grid-2">
+                <div>
+                    <p><strong>📦 Example:</strong></p>
+                    <p>You deliver goods from Kampala → Gulu</p>
+                    <p>Instead of returning empty, mark "returning to Kampala"</p>
+                    <p>System matches you with cargo going from Gulu → Kampala</p>
+                    <p><strong>💰 You earn on BOTH trips!</strong></p>
+                </div>
+                <div>
+                    <p><strong>⭐ Priority System:</strong></p>
+                    <ol style="margin-left: 20px;">
+                        <li>Returning vehicles (best rates for customers)</li>
+                        <li>Vehicles in pickup city</li>
+                        <li>Any available vehicle</li>
+                    </ol>
+                    <p style="margin-top: 10px;"><strong>💡 Tip:</strong> Update your location as soon as you drop off cargo to get matched immediately!</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>📍 Current Location of Your Assets</h3>
+            <div id="currentAssetsList"></div>
+        </div>
+    </div>
+
+    <script src="assets/script.js"></script>
+    <script>
+        const user = getUserSession();
+        if (!user || (user.user_type !== 'asset_owner' && user.user_type !== 'admin')) {
+            window.location.href = 'dashboard.html';
+        }
+
+        async function loadAssetsForSelect() {
+            const result = await apiCall('api/get_assets.php', { owner_id: user.id });
+            if (result.success && result.assets.length > 0) {
+                const select = document.getElementById('asset_id');
+                select.innerHTML = '<option value="">Select asset</option>';
+                
+                let assetsHtml = '<div class="table-container"><table><thead><tr><th>Type</th><th>Registration</th><th>Current Location</th><th>Status</th><th>Returning?</th></tr></thead><tbody>';
+                result.assets.forEach(asset => {
+                    select.innerHTML += `<option value="${asset.id}">${asset.asset_type.toUpperCase()} - ${asset.registration} (${asset.current_city})</option>`;
+                    assetsHtml += `<tr>
+                        <td>${asset.asset_type}</td>
+                        <td>${asset.registration}</td>
+                        <td>${asset.current_location || asset.current_city}</td>
+                        <td><span class="badge badge-${asset.status}">${asset.status}</span></td>
+                        <td>${asset.is_returning ? `Yes (to ${asset.intended_return_city}) ⭐` : 'No'}</td>
+                    </tr>`;
+                });
+                assetsHtml += '</tbody></table></div>';
+                document.getElementById('currentAssetsList').innerHTML = assetsHtml;
+                
+                // Pre-fill form if asset_id in URL
+                const urlAssetId = new URLSearchParams(window.location.search).get('asset_id');
+                if (urlAssetId) {
+                    select.value = urlAssetId;
+                    const asset = result.assets.find(a => a.id == urlAssetId);
+                    if (asset) {
+                        document.getElementById('current_location').value = asset.current_location || '';
+                        document.getElementById('current_city').value = asset.current_city || '';
+                        if (asset.is_returning) {
+                            document.getElementById('is_returning').checked = true;
+                            document.getElementById('intended_return_city').value = asset.intended_return_city || '';
+                            document.getElementById('returnCityGroup').style.display = 'block';
+                        }
+                    }
+                }
+            } else {
+                document.getElementById('asset_id').innerHTML = '<option value="">No assets found. Register first.</option>';
+                document.getElementById('currentAssetsList').innerHTML = '<div class="alert alert-info">No assets registered yet. <a href="register_asset.html">Register your first asset</a></div>';
+            }
+        }
+
+        async function updateAssetLocation(event) {
+            event.preventDefault();
+            
+            const formData = {
+                asset_id: document.getElementById('asset_id').value,
+                owner_id: user.id,
+                current_location: document.getElementById('current_location').value,
+                current_city: document.getElementById('current_city').value,
+                is_returning: document.getElementById('is_returning').checked,
+                intended_return_city: document.getElementById('intended_return_city').value
+            };
+            
+            if (!formData.asset_id) {
+                showAlert('locationResult', 'Please select an asset', 'error');
+                return;
+            }
+            
+            showLoading('locationResult');
+            
+            const result = await apiCall('api/update_location.php', formData);
+            
+            if (result.success) {
+                showAlert('locationResult', 'Location updated successfully! You are now visible for return trip matching.', 'success');
+                setTimeout(() => location.reload(), 1500);
+            } else {
+                showAlert('locationResult', result.error, 'error');
+            }
+        }
+
+        function toggleReturnCity() {
+            const isReturning = document.getElementById('is_returning').checked;
+            document.getElementById('returnCityGroup').style.display = isReturning ? 'block' : 'none';
+        }
+
+        window.logout = function() {
+            clearUserSession();
+            window.location.href = 'index.html';
+        };
+
+        loadAssetsForSelect();
+    </script>
+</body>
+</html>

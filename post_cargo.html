@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Post Cargo - CargoLink Uganda</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <div class="logo">🚛 CargoLink <span>Uganda</span></div>
+            <div class="nav">
+                <a href="dashboard.html">Dashboard</a>
+                <a href="post_cargo.html" class="active">Post Cargo</a>
+                <a href="#" onclick="logout()">Logout</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-container">
+        <div class="card">
+            <h3>📦 Post New Cargo</h3>
+            <p>Tell us what you need to move, and asset owners will bid on your request.</p>
+            <form id="postCargoForm" onsubmit="postCargo(event)">
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Cargo Type *</label>
+                        <select id="cargo_type" required>
+                            <option value="Household Items">🏠 Household Items (Shifting)</option>
+                            <option value="Building Materials">🏗️ Building Materials</option>
+                            <option value="Business Goods">📦 Business Goods/Stock</option>
+                            <option value="Agricultural Produce">🌾 Agricultural Produce</option>
+                            <option value="Machinery">⚙️ Machinery/Equipment</option>
+                            <option value="Other">📦 Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Weight (kg) *</label>
+                        <input type="number" id="weight_kg" placeholder="e.g., 500" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Dimensions (L×W×H in m)</label>
+                        <input type="text" id="dimensions" placeholder="e.g., 2×1.5×1">
+                    </div>
+                    <div class="form-group">
+                        <label>Preferred Vehicle Type</label>
+                        <select id="preferred_asset_type">
+                            <option value="">Any</option>
+                            <option value="boda">🛵 Boda Boda</option>
+                            <option value="pickup">🚗 Pickup/Truck</option>
+                            <option value="truck">🚛 Truck/Lorry</option>
+                            <option value="container">📦 Container</option>
+                            <option value="trailer">🚛 Trailer</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Pickup Location *</label>
+                        <input type="text" id="pickup_location" placeholder="Detailed address" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Pickup City *</label>
+                        <input type="text" id="pickup_city" placeholder="Kampala, Jinja, Gulu..." required>
+                    </div>
+                    <div class="form-group">
+                        <label>Dropoff Location *</label>
+                        <input type="text" id="dropoff_location" placeholder="Detailed address" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Dropoff City *</label>
+                        <input type="text" id="dropoff_city" placeholder="Kampala, Jinja, Gulu..." required>
+                    </div>
+                    <div class="form-group">
+                        <label>Pickup Deadline *</label>
+                        <input type="date" id="pickup_deadline" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Your Budget (UGX) *</label>
+                        <input type="number" id="budget" placeholder="e.g., 150000" required>
+                    </div>
+                    <div class="form-group" style="grid-column: span 2;">
+                        <label>Description</label>
+                        <textarea id="description" rows="3" placeholder="Describe your cargo in detail..."></textarea>
+                    </div>
+                </div>
+                <div id="postCargoResult"></div>
+                <button type="submit" class="btn btn-primary">Post Cargo →</button>
+                <a href="dashboard.html" class="btn btn-outline">Cancel</a>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3>💡 Tips for Getting Best Bids</h3>
+            <ul>
+                <li>✅ Be specific about pickup and dropoff locations</li>
+                <li>✅ Accurate weight helps transporters quote correctly</li>
+                <li>✅ Photos of cargo help (coming soon)</li>
+                <li>✅ Flexible pickup time = more bids = better prices</li>
+                <li>✅ Return trip? Asset owners heading back offer better rates</li>
+            </ul>
+        </div>
+    </div>
+
+    <script src="assets/script.js"></script>
+    <script>
+        const user = getUserSession();
+        if (!user || user.user_type !== 'customer') {
+            window.location.href = 'dashboard.html';
+        }
+
+        async function postCargo(event) {
+            event.preventDefault();
+            
+            const formData = {
+                customer_id: user.id,
+                cargo_type: document.getElementById('cargo_type').value,
+                description: document.getElementById('description').value,
+                weight_kg: document.getElementById('weight_kg').value,
+                dimensions: document.getElementById('dimensions').value,
+                pickup_location: document.getElementById('pickup_location').value,
+                pickup_city: document.getElementById('pickup_city').value,
+                dropoff_location: document.getElementById('dropoff_location').value,
+                dropoff_city: document.getElementById('dropoff_city').value,
+                pickup_deadline: document.getElementById('pickup_deadline').value,
+                preferred_asset_type: document.getElementById('preferred_asset_type').value,
+                budget: document.getElementById('budget').value
+            };
+            
+            showLoading('postCargoResult');
+            
+            const result = await apiCall('api/post_cargo.php', formData);
+            
+            if (result.success) {
+                showAlert('postCargoResult', 'Cargo posted successfully! Asset owners can now bid.', 'success');
+                setTimeout(() => {
+                    window.location.href = 'dashboard.html';
+                }, 2000);
+            } else {
+                showAlert('postCargoResult', result.error, 'error');
+            }
+        }
+
+        window.logout = function() {
+            clearUserSession();
+            window.location.href = 'index.html';
+        };
+    </script>
+</body>
+</html>

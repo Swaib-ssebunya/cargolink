@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - CargoLink Uganda</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <div class="logo">🚛 CargoLink <span>Admin</span></div>
+            <div class="nav">
+                <a href="admin.html" class="active">Dashboard</a>
+                <a href="#" onclick="logout()">🚪 Logout</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-container">
+        <div class="welcome-banner">
+            <h2>Admin Dashboard</h2>
+            <p>Monitor platform activity, manage disputes, and oversee escrow</p>
+            <p id="adminInfo" style="font-size: 0.9rem; margin-top: 10px;"></p>
+        </div>
+
+        <!-- Stats Grid -->
+        <div class="grid-4" style="margin-bottom: 30px;">
+            <div class="stat-card"><div class="stat-number" id="totalUsers">0</div><div class="stat-label">Total Users</div></div>
+            <div class="stat-card"><div class="stat-number" id="totalAssets">0</div><div class="stat-label">Total Assets</div></div>
+            <div class="stat-card"><div class="stat-number" id="totalTrips">0</div><div class="stat-label">Total Trips</div></div>
+            <div class="stat-card"><div class="stat-number" id="totalRevenue">UGX 0</div><div class="stat-label">Revenue (Commission)</div></div>
+            <div class="stat-card"><div class="stat-number" id="pendingDisputes">0</div><div class="stat-label">⚠️ Disputes</div></div>
+            <div class="stat-card"><div class="stat-number" id="escrowHeld">UGX 0</div><div class="stat-label">Escrow Held</div></div>
+        </div>
+
+        <!-- Disputes Section -->
+        <div class="card">
+            <h3>⚠️ Disputed & Flagged Trips</h3>
+            <div id="disputesList"></div>
+        </div>
+
+        <!-- All Trips -->
+        <div class="card">
+            <h3>🚛 All Trips</h3>
+            <div id="allTripsList"></div>
+        </div>
+
+        <!-- All Users -->
+        <div class="card">
+            <h3>👥 All Users</h3>
+            <div id="allUsersList"></div>
+        </div>
+
+        <!-- All Assets -->
+        <div class="card">
+            <h3>🚚 All Assets</h3>
+            <div id="allAssetsList"></div>
+        </div>
+
+        <!-- Recent Activity -->
+        <div class="card">
+            <h3>📋 Recent System Activity</h3>
+            <div id="recentLogs"></div>
+        </div>
+
+        <!-- Escrow Info -->
+        <div class="card">
+            <h3>💰 Escrow Balance Information</h3>
+            <div class="alert alert-info">
+                <strong>🔒 Security Note:</strong><br>
+                • Platform commission (5%) is automatically transferred to CargoLink account<br>
+                • Customer payments are held in escrow until release code is provided<br>
+                • Admin can flag/hold disputed funds - flagged funds cannot be withdrawn until resolved<br>
+                • Escrow account is separate and cannot be directly accessed by any admin
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>&copy; 2024 CargoLink Uganda - Secure Logistics Platform</p>
+    </div>
+
+    <script src="assets/script.js"></script>
+    <script>
+        const user = getUserSession();
+        if (!user || user.user_type !== 'admin') {
+            window.location.href = 'index.html';
+        }
+
+        document.getElementById('adminInfo').innerHTML = `Logged in as: ${user.name} (${user.email})`;
+
+        async function loadAdminData() {
+            // Load stats
+            const statsResult = await apiCall('api/get_stats.php', {});
+            if (statsResult.success) {
+                const stats = statsResult.stats;
+                document.getElementById('totalUsers').textContent = stats.total_users || 0;
+                document.getElementById('totalAssets').textContent = stats.total_assets || 0;
+                document.getElementById('totalTrips').textContent = stats.total_trips || 0;
+                document.getElementById('totalRevenue').innerHTML = 'UGX ' + (stats.total_revenue || 0).toLocaleString();
+                document.getElementById('pendingDisputes').textContent = stats.pending_disputes || 0;
+                document.getElementById('escrowHeld').innerHTML = 'UGX ' + (stats.escrow_held || 0).toLocaleString();
+            }
+
+            // Load disputed trips
+            const disputesResult = await apiCall('api/get_trips.php', { status: 'disputed,flagged' });
+            if (disputesResult.success && disputesResult.trips.length > 0) {
+                let html = '<div class="table-container"><table><thead><tr><th>ID</th><th>Customer</th><th>Asset Owner</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead><tbody>';
+                disputesResult.trips.forEach(trip => {
+                    html += `<tr>
+                        <td>#${trip.id}</td>
+                        <td>${trip.customer_name || 'N/A'}</td>
+                        <td>${trip.asset_owner_name || 'N/A'}</td>
+                        <td>UGX ${(trip.agreed_amount || 0).toLocaleString()}</td>
+                        <td><span class="badge badge-${trip.status}">${trip.status}</span></td>
+                        <td>
+                            <select id="action_${trip.id}" style="padding: 5px;">
+                                <option value="hold">Hold Funds</option>
+                                <option value="release">Release Funds</option>
+                                <option value="resolve">Mark Resolved</option>
+                            </select>
+                            <button class="btn btn-sm btn-warning" onclick="flagDispute(${trip.id})">Apply</button>
+                        </td>
+                    </tr>`;
+                });
+                html += '</tbody></table></div>';
+                document.getElementById('disputesList').innerHTML = html;
+            } else {
+                document.getElementById('disputesList').innerHTML = '<div class="alert alert-success">No active disputes ✅</div>';
+            }
+
+            // Load all trips
+            const allTripsResult = await apiCall('api/get_trips.php', {});
+            if (allTripsResult.success && allTripsResult.trips.length > 0) {
+                let html = '<div class="table-container"><table><thead><tr><th>ID</th><th>Cargo</th><th>Customer</th><th>Owner</th><th>Amount</th><th>Status</th><th>Created</th></tr></thead><tbody>';
+                allTripsResult.trips.slice(0, 50).forEach(trip => {
+                    html += `<tr>
+                        <td>#${trip.id}</td>
+                        <td>${trip.cargo_description?.substring(0, 30) || 'N/A'}...</td>
+                        <td>${trip.customer_name || 'N/A'}</td>
+                        <td>${trip.asset_owner_name || 'N/A'}</td>
+                        <td>UGX ${(trip.agreed_amount || 0).toLocaleString()}</td>
+                        <td><span class="badge badge-${trip.status}">${trip.status}</span></td>
+                        <td>${trip.created_at?.substring(0, 10) || 'N/A'}</td>
+                    </tr>`;
+                });
+                html += '</tbody></table></div>';
+                document.getElementById('allTripsList').innerHTML = html;
+            } else {
+                document.getElementById('allTripsList').innerHTML = '<div class="alert alert-info">No trips found</div>';
+            }
+
+            // Load all users
+            const usersResult = await apiCall('api/get_users.php', {});
+            if (usersResult.success && usersResult.users.length > 0) {
+                let html = '<div class="table-container"><table><thead><tr><th>ID</th><th>Name</th><th>Phone</th><th>Email</th><th>Type</th><th>Joined</th></tr></thead><tbody>';
+                usersResult.users.forEach(u => {
+                    html += `<tr>
+                        <td>#${u.id}</td>
+                        <td>${u.name}</td>
+                        <td>${u.phone}</td>
+                        <td>${u.email}</td>
+                        <td><span class="badge badge-${u.user_type}">${u.user_type}</span></td>
+                        <td>${u.created_at?.substring(0, 10) || 'N/A'}</td>
+                    </tr>`;
+                });
+                html += '</tbody></table></div>';
+                document.getElementById('allUsersList').innerHTML = html;
+            }
+
+            // Load all assets
+            const assetsResult = await apiCall('api/get_assets.php', {});
+            if (assetsResult.success && assetsResult.assets.length > 0) {
+                let html = '<div class="table-container"><table><thead><tr><th>Type</th><th>Registration</th><th>Owner</th><th>Capacity</th><th>Location</th><th>Status</th></tr></thead><tbody>';
+                assetsResult.assets.forEach(asset => {
+                    html += `<tr>
+                        <td>${asset.asset_type}</td>
+                        <td>${asset.registration}</td>
+                        <td>${asset.owner_name || 'N/A'}</td>
+                        <td>${asset.capacity_kg} kg</td>
+                        <td>${asset.current_city}</td>
+                        <td><span class="badge badge-${asset.status}">${asset.status}</span></td>
+                    </tr>`;
+                });
+                html += '</tbody></table></div>';
+                document.getElementById('allAssetsList').innerHTML = html;
+            }
+        }
+
+        // Flag dispute function
+        window.flagDispute = async function(tripId) {
+            const actionSelect = document.getElementById(`action_${tripId}`);
+            const action = actionSelect ? actionSelect.value : 'hold';
+            const reason = prompt('Enter reason for this action:');
+            
+            if (!reason) return;
+            
+            const result = await apiCall('api/flag_dispute.php', {
+                trip_id: tripId,
+                action: action,
+                reason: reason,
+                admin_id: user.id
+            });
+            
+            if (result.success) {
+                alert('Action completed successfully!');
+                location.reload();
+            } else {
+                alert('Error: ' + result.error);
+            }
+        };
+
+        window.logout = function() {
+            clearUserSession();
+            window.location.href = 'index.html';
+        };
+
+        loadAdminData();
+    </script>
+</body>
+</html>
